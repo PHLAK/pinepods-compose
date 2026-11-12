@@ -30,6 +30,17 @@ services:
       com.centurylinklabs.watchtower.scope: ${COMPOSE_PROJECT_NAME}
     restart: unless-stopped
 
+  pinepods-ai:
+    image: madeofpendletonwool/pinepods-ai:${PINEPODS_AI_VERSION:-latest}
+    env_file: environment.d/pinepods-ai.env
+    volumes:
+      - ${PINEPODS_DOWNLOADS_VOLUME:-pinepods-downloads}:/opt/pinepods/downloads:ro
+      - ${PINEPODS_AI_MODELS_VOLUME:-pinepods-ai-models}:/models
+      - /etc/localtime:/etc/localtime:ro
+    labels:
+      com.centurylinklabs.watchtower.scope: ${COMPOSE_PROJECT_NAME}
+    restart: unless-stopped
+
   search:
     image: madeofpendletonwool/pinepods_backend:${PINEPODS_SEARCH_VERSION:-latest}
     env_file: environment.d/search.env
@@ -85,5 +96,6 @@ services:
 
 volumes:
   pinepods-downloads: {}
+  pinepods-ai-models: {}
   postgres-data: {}
   valkey-data: {}
