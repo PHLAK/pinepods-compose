@@ -1,0 +1,89 @@
+services:
+
+  pinepods:
+    image: madeofpendletonwool/pinepods:${PINEPODS_VERSION:-latest}
+    env_file: environment.d/pinepods.env
+    environment:
+      DB_TYPE: ${DATABASE_TYPE:-postgresql}
+      DB_HOST: ${DATABASE_HOST:-database}
+      DB_PORT: ${DATABASE_PORT:-5432}
+      DB_USER: ${DATABASE_USER:-pinepods}
+      DB_PASSWORD: ${DATABASE_PASSWORD}
+      DB_NAME: ${DATABASE_NAME:-pinepods}
+      VALKEY_HOST: ${CACHE_HOST:-cache}
+      VALKEY_PORT: ${CACHE_PORT:-6379}
+    ports:
+      - ${PINEPODS_PORT:-8040}:8040
+    volumes:
+      - ${PINEPODS_LOCAL_MEDIA_VOLUME}:/opt/pinepods/local-media
+      - ${PINEPODS_DOWNLOADS_VOLUME:-pinepods-downloads}:/opt/pinepods/downloads
+      - ${PINEPODS_BACKUPS_VOLUME:-./backups}:/opt/pinepods/backups
+      - /etc/localtime:/etc/localtime:ro
+    depends_on:
+      search:
+        condition: service_healthy
+      database:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    labels:
+      com.centurylinklabs.watchtower.scope: ${COMPOSE_PROJECT_NAME}
+    restart: unless-stopped
+
+  search:
+    image: madeofpendletonwool/pinepods_backend:${PINEPODS_SEARCH_VERSION:-latest}
+    env_file: environment.d/search.env
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/api/search"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    labels:
+      com.centurylinklabs.watchtower.scope: ${COMPOSE_PROJECT_NAME}
+    restart: unless-stopped
+
+  database:
+    image: postgres:${POSTGRES_VERSION:-18}
+    env_file: environment.d/postgres.env
+    environment:
+      POSTGRES_DB: ${DATABASE_NAME:-pinepods}
+      POSTGRES_USER: ${DATABASE_USER:-pinepods}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
+    volumes:
+      - ${DATABASE_VOLUME:-postgres-data}:/var/lib/postgresql
+      - /etc/localtime:/etc/localtime:ro
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-d', '${DATABASE_NAME:-pinepods}', '-U', '${DATABASE_USER:-pinepods}']
+    labels:
+      com.centurylinklabs.watchtower.scope: ${COMPOSE_PROJECT_NAME}
+    restart: unless-stopped
+
+  cache:
+    image: valkey/valkey:${VALKEY_VERSION:-9}
+    volumes:
+      - ${CACHE_VOLUME:-valkey-data}:/data
+      - /etc/localtime:/etc/localtime:ro
+    labels:
+      com.centurylinklabs.watchtower.scope: ${COMPOSE_PROJECT_NAME}
+    healthcheck:
+      test: ['CMD', 'valkey-cli', 'ping']
+    restart: unless-stopped
+
+  watchtower:
+    image: nickfedor/watchtower:${WATCHTOWER_VERSION:-latest}
+    env_file: environment.d/watchtower.env
+    environment:
+      WATCHTOWER_SCOPE: ${COMPOSE_PROJECT_NAME}
+    volumes:
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+      - /etc/localtime:/etc/localtime:ro
+    labels:
+      com.centurylinklabs.watchtower.scope: ${COMPOSE_PROJECT_NAME}
+    restart: unless-stopped
+
+volumes:
+  pinepods-downloads: {}
+  postgres-data: {}
+  valkey-data: {}
